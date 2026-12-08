@@ -68,6 +68,136 @@ fn test_parse_gnomad() {
 }
 
 #[test]
+fn test_parse_gnomad_mt_raredisease_info() {
+    for (frequency_type, count_type) in [("Float", "Integer"), ("String", "String")] {
+        // GIVEN rare-disease mitochondrial annotations, numeric or string encoded
+        let record = info_record(&[
+            ("GNOMAD_MTAF_hom", frequency_type, "0.001"),
+            ("GNOMAD_MTAF_het", frequency_type, "0.002"),
+            ("GNOMAD_MTAC_hom", count_type, "3"),
+            ("GNOMAD_MTAC_het", count_type, "4"),
+            ("GNOMAD_MTAN", count_type, "5000"),
+        ]);
+
+        // WHEN parsing frequencies and building the variant fields
+        let frequencies = parse_frequencies(&record, &[]);
+        let mut variant = Document::new();
+        add_frequencies(&mut variant, &frequencies);
+
+        // THEN frequencies are doubles and counts are Int32 under Scout's keys
+        assert_f64(&frequencies, "gnomad_mt_homoplasmic", 0.001);
+        assert_f64(&frequencies, "gnomad_mt_heteroplasmic", 0.002);
+        assert_f64(&variant, "gnomad_mt_homoplasmic_frequency", 0.001);
+        assert_f64(&variant, "gnomad_mt_heteroplasmic_frequency", 0.002);
+        for (key, expected) in [
+            ("gnomad_mt_homoplasmic_ac", 3),
+            ("gnomad_mt_heteroplasmic_ac", 4),
+            ("gnomad_mt_an", 5000),
+        ] {
+            assert_eq!(frequencies.get(key), Some(&Bson::Int32(expected)));
+            assert_eq!(variant.get(key), Some(&Bson::Int32(expected)));
+        }
+        assert_eq!(variant.len(), 5);
+    }
+}
+
+#[test]
+fn test_parse_gnomad_mt_legacy_frequencies() {
+    // GIVEN legacy mitochondrial frequency tags
+    let record = info_record(&[
+        ("GNOMAD_MT_AF_HOM", "Float", "0.003"),
+        ("GNOMAD_MT_AF_HET", "Float", "0.004"),
+    ]);
+
+    // WHEN parsing frequencies
+    let frequencies = parse_frequencies(&record, &[]);
+
+    // THEN both legacy frequencies are retained
+    assert_f64(&frequencies, "gnomad_mt_homoplasmic", 0.003);
+    assert_f64(&frequencies, "gnomad_mt_heteroplasmic", 0.004);
+}
+
+#[test]
+fn test_parse_gnomad_mt_alias_precedence() {
+    // GIVEN both new and legacy mitochondrial frequency tags
+    let record = info_record(&[
+        ("GNOMAD_MTAF_hom", "Float", "0.001"),
+        ("GNOMAD_MTAF_het", "Float", "0.002"),
+        ("GNOMAD_MT_AF_HOM", "Float", "0.003"),
+        ("GNOMAD_MT_AF_HET", "Float", "0.004"),
+    ]);
+
+    // WHEN parsing frequencies
+    let frequencies = parse_frequencies(&record, &[]);
+
+    // THEN the new tags take precedence, as in Scout
+    assert_f64(&frequencies, "gnomad_mt_homoplasmic", 0.001);
+    assert_f64(&frequencies, "gnomad_mt_heteroplasmic", 0.002);
+}
+
+#[test]
+fn test_parse_gnomad_mt_alias_fallback() {
+    for kind in ["Float", "String"] {
+        for value in [".", "0", "-1"] {
+            // GIVEN placeholder new tags and valid legacy frequencies
+            let record = info_record(&[
+                ("GNOMAD_MTAF_hom", kind, value),
+                ("GNOMAD_MTAF_het", kind, value),
+                ("GNOMAD_MT_AF_HOM", "Float", "0.003"),
+                ("GNOMAD_MT_AF_HET", "Float", "0.004"),
+            ]);
+
+            // WHEN parsing frequencies
+            let frequencies = parse_frequencies(&record, &[]);
+
+            // THEN placeholders do not prevent fallback to legacy tags
+            assert_f64(&frequencies, "gnomad_mt_homoplasmic", 0.003);
+            assert_f64(&frequencies, "gnomad_mt_heteroplasmic", 0.004);
+        }
+    }
+}
+
+#[test]
+fn test_parse_gnomad_mt_placeholders() {
+    for (frequency_type, count_type) in [("Float", "Integer"), ("String", "String")] {
+        for value in [".", "0", "-1"] {
+            // GIVEN mitochondrial annotations with placeholder values
+            let record = info_record(&[
+                ("GNOMAD_MTAF_hom", frequency_type, value),
+                ("GNOMAD_MTAF_het", frequency_type, value),
+                ("GNOMAD_MTAC_hom", count_type, value),
+                ("GNOMAD_MTAC_het", count_type, value),
+                ("GNOMAD_MTAN", count_type, value),
+            ]);
+
+            // WHEN parsing and building the variant fields
+            let frequencies = parse_frequencies(&record, &[]);
+            let mut variant = Document::new();
+            add_frequencies(&mut variant, &frequencies);
+
+            // THEN placeholder annotations are omitted
+            assert!(frequencies.is_empty(), "{frequencies}");
+            assert!(variant.is_empty(), "{variant}");
+        }
+    }
+}
+
+#[test]
+fn test_parse_gnomad_mt_missing() {
+    // GIVEN a record without mitochondrial annotations
+    let record = info_record(&[("DP", "Integer", "30")]);
+
+    // WHEN parsing and building the variant fields
+    let frequencies = parse_frequencies(&record, &[]);
+    let mut variant = Document::new();
+    add_frequencies(&mut variant, &frequencies);
+
+    // THEN no mitochondrial fields are inserted
+    assert!(frequencies.is_empty());
+    assert!(variant.is_empty());
+}
+
+#[test]
 fn test_parse_frequencies() {
     // GIVEN a record with 1000G, ExAC, SweGen and CoLoRSdb frequencies
     let record = info_record(&[
