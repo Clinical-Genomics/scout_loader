@@ -1,4 +1,4 @@
-use crate::parse::info::parse_info_int;
+use crate::parse::info::{parse_info_int, parse_info_string};
 use mongodb::bson::{Bson, Document};
 use rust_htslib::bcf::Record;
 
@@ -62,6 +62,16 @@ pub const GNOMAD_WES_NHOMALT_XY: &[&str] = &["GNOMAD_WES_nhomalt_XY"];
 
 pub const GNOMAD_WES_OBS: &[&str] = &["GNOMAD_WES_AC"];
 
+pub const GNOMAD_MT_HOM_AF: &[&str] = &["GNOMAD_MTAF_hom", "GNOMAD_MT_AF_HOM"];
+
+pub const GNOMAD_MT_HET_AF: &[&str] = &["GNOMAD_MTAF_het", "GNOMAD_MT_AF_HET"];
+
+pub const GNOMAD_MT_HOM_AC: &str = "GNOMAD_MTAC_hom";
+
+pub const GNOMAD_MT_HET_AC: &str = "GNOMAD_MTAC_het";
+
+pub const GNOMAD_MT_AN: &str = "GNOMAD_MTAN";
+
 pub const SWEGEN_KEYS: &[&str] = &["SWEGENAF", "swegenAF", "swegen"];
 
 pub const SWEGEN_ALU_KEYS: &[&str] = &["swegen_alu_FRQ", "swegen_alu_OCC"];
@@ -90,7 +100,7 @@ fn parse_frequency(record: &Record, key: &[u8]) -> Option<f64> {
         .ok()
         .flatten()
         .and_then(|values| values.first().copied())
-        .filter(|v| *v != 0.0 && *v != -1.0)
+        .filter(|v| v.is_finite() && *v != 0.0 && *v != -1.0)
         .map(|v| v as f64)
         .or_else(|| {
             record
@@ -104,7 +114,7 @@ fn parse_frequency(record: &Record, key: &[u8]) -> Option<f64> {
                         .and_then(|value| std::str::from_utf8(value).ok())
                         .and_then(|value| value.parse::<f64>().ok())
                 })
-                .filter(|v| *v != 0.0 && *v != -1.0)
+                .filter(|v| v.is_finite() && *v != 0.0 && *v != -1.0)
         })
 }
 
@@ -138,6 +148,17 @@ pub fn update_frequency_from_vcf(
 /// Frequencies are first searched in INFO fields. If none are found, the
 /// transcript-level VEP annotations are used.
 ///
+/// Mitochondrial INFO annotations include:
+/// ```text
+/// ##INFO=<ID=GNOMAD_MTAF_hom,Number=1,Type=Float,Description="Homoplasmic allele frequency">
+/// ##INFO=<ID=GNOMAD_MTAF_het,Number=1,Type=Float,Description="Heteroplasmic allele frequency">
+/// ##INFO=<ID=GNOMAD_MTAC_hom,Number=1,Type=Integer,Description="Homoplasmic allele count">
+/// ##INFO=<ID=GNOMAD_MTAC_het,Number=1,Type=Integer,Description="Heteroplasmic allele count">
+/// ##INFO=<ID=GNOMAD_MTAN,Number=1,Type=Integer,Description="Allele number">
+/// ```
+/// Legacy `GNOMAD_MT_AF_HOM` / `GNOMAD_MT_AF_HET` frequency tags and
+/// string-encoded mitochondrial annotations are also supported.
+///
 /// Returns a BSON document containing available frequencies.
 pub fn parse_frequencies(record: &Record, transcripts: &[Document]) -> Document {
     let mut frequencies = Document::new();
@@ -150,8 +171,8 @@ pub fn parse_frequencies(record: &Record, transcripts: &[Document]) -> Document 
         (GNOMAD_INFO_MAX_KEYS, "gnomad_max"),
         (THOUSAND_GENOMES_KEYS, "thousand_g"),
         (THOUSAND_GENOMES_MAX_KEYS, "thousand_g_max"),
-        (&["GNOMAD_MT_AF_HOM"][..], "gnomad_mt_homoplasmic"),
-        (&["GNOMAD_MT_AF_HET"][..], "gnomad_mt_heteroplasmic"),
+        (GNOMAD_MT_HOM_AF, "gnomad_mt_homoplasmic"),
+        (GNOMAD_MT_HET_AF, "gnomad_mt_heteroplasmic"),
         (&["left_1000GAF"][..], "thousand_g_left"),
         (&["right_1000GAF"][..], "thousand_g_right"),
         (&["colorsdb_af"][..], "colorsdb_af"),
@@ -180,6 +201,23 @@ pub fn parse_frequencies(record: &Record, transcripts: &[Document]) -> Document 
                 frequencies.insert(name, Bson::Int32(value));
                 break;
             }
+        }
+    }
+
+    for (key, name) in [
+        (GNOMAD_MT_HOM_AC, "gnomad_mt_homoplasmic_ac"),
+        (GNOMAD_MT_HET_AC, "gnomad_mt_heteroplasmic_ac"),
+        (GNOMAD_MT_AN, "gnomad_mt_an"),
+    ] {
+        if let Some(value) = parse_info_int(record, key.as_bytes())
+            .or_else(|| {
+                parse_info_string(record, key.as_bytes())?
+                    .parse::<i32>()
+                    .ok()
+            })
+            .filter(|value| *value > 0)
+        {
+            frequencies.insert(name, Bson::Int32(value));
         }
     }
 
@@ -264,6 +302,9 @@ pub fn add_frequencies(variant: &mut Document, frequencies: &Document) {
             "gnomad_mt_heteroplasmic_frequency",
         ),
         ("gnomad_mt_homoplasmic", "gnomad_mt_homoplasmic_frequency"),
+        ("gnomad_mt_homoplasmic_ac", "gnomad_mt_homoplasmic_ac"),
+        ("gnomad_mt_heteroplasmic_ac", "gnomad_mt_heteroplasmic_ac"),
+        ("gnomad_mt_an", "gnomad_mt_an"),
         ("gnomad_nhomalt", "gnomad_nhomalt_frequency"),
         ("gnomad_nhomalt_XX", "gnomad_nhomalt_xx_frequency"),
         ("gnomad_nhomalt_XY", "gnomad_nhomalt_xy_frequency"),
