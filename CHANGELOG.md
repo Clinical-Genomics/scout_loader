@@ -13,7 +13,7 @@ About changelog [here](https://keepachangelog.com/en/1.0.0/)
 - Parse AVI scores (`AVI_PHRED`, `AVI_RAW`) from VEP annotations (#233)
 - Tests for coordinate, caller, VEP transcript, conservation, INFO, region and rank score parsing (partly ported from scout) and VCF line counting, and a shared VCF record test helper (#238)
 - Tests for fusion, MEI, MT, LoqusDB archive, frequency, compound, ClinVar pathogenicity and genetic model parsing (partly ported from scout); remaining parse tests use the shared VCF record helper instead of temporary files (#249)
-- Parse gnomAD mitochondrial allele frequencies, allele counts and allele number from rare-disease INFO annotations, retaining legacy frequency tags (ported from Clinical-Genomics/scout#6764; #)
+- Parse gnomAD mitochondrial allele frequencies, allele counts and allele number from rare-disease INFO annotations, retaining legacy frequency tags (ported from Clinical-Genomics/scout#6764; #260)
 ### Changed
 - Handle missing SV types gracefully instead of crashing, matching Scout's behaviour, and warn when the type cannot be determined (#244)
 ### Fixed
