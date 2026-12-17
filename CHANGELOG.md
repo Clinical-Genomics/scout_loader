@@ -23,6 +23,7 @@ About changelog [here](https://keepachangelog.com/en/1.0.0/)
 - Fix germline ClinVar significance parsing to correctly retrieve VEP transcript annotations when INFO significance is missing (#227)
 - Fix substring matching in filterIn caller parsing (#245)
 - Store the full ClinVar oncogenicity disease list on every classification (#247)
+- Read `ClinVar_CLNSIG` fallback from the normalized uppercase VEP CSQ field name (#240)
 
 ## [0.2.1]
 ### Changed
