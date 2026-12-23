@@ -26,6 +26,7 @@ About changelog [here](https://keepachangelog.com/en/1.0.0/)
 - Store the full ClinVar oncogenicity disease list on every classification (#247)
 - Treat missing Float INFO values as absent instead of storing NaN, preserving annotation fallbacks and skipping missing conservation scores (#250)
 - Match Scout's rounded conservation score strings without unnecessary trailing zeros (#252)
+- Remove the duplicate `GNOMAD_EXOMES_AF` entry from the gnomAD CSQ frequency keys without changing supported annotations (#251)
 - Read `ClinVar_CLNSIG` fallback from the normalized uppercase VEP CSQ field name (#240)
 
 ## [0.2.1]
