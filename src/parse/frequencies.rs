@@ -219,6 +219,8 @@ pub fn parse_frequencies(record: &Record, transcripts: &[Document]) -> Document 
                     .parse::<i32>()
                     .ok()
             })
+            // Like Scout's parse_frequency, treat 0, -1 and "." as missing. Counts
+            // are never negative, which also drops htslib's missing-value sentinels.
             .filter(|value| *value > 0)
         {
             frequencies.insert(name, Bson::Int32(value));
