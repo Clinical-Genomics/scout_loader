@@ -27,6 +27,7 @@ About changelog [here](https://keepachangelog.com/en/1.0.0/)
 - Treat missing Float INFO values as absent instead of storing NaN, preserving annotation fallbacks and skipping missing conservation scores (#250)
 - Match Scout's rounded conservation score strings without unnecessary trailing zeros (#252)
 - Remove the duplicate `GNOMAD_EXOMES_AF` entry from the gnomAD CSQ frequency keys without changing supported annotations (#251)
+- Removed the unreachable `ClinVar_CLNSIG` fallback when parsing transcript `clnsig`: CSQ field names are upper cased, so it never matched (same as in Scout); `clnsig` is read from `CLIN_SIG` only (#265)
 
 ## [0.2.1]
 ### Changed

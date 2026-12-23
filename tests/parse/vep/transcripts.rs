@@ -114,6 +114,18 @@ fn test_parse_transcripts() {
 }
 
 #[test]
+fn test_parse_clnsig_only_from_clin_sig() {
+    // GIVEN a transcript with ClinVar_CLNSIG but no CLIN_SIG field
+    let transcripts = transcripts(
+        "Feature|ClinVar_CLNSIG",
+        "ENST00000370449|Conflicting_classifications_of_pathogenicity",
+    );
+
+    // THEN no clnsig is parsed, as in Scout
+    assert!(!transcripts[0].contains_key("clnsig"));
+}
+
+#[test]
 fn test_parse_functional_annotation_and_hgnc() {
     // GIVEN the scout vep_csq fixture (HGNC id with "HGNC:" prefix)
     let transcripts = transcripts(SCN5A_CSQ_FORMAT, SCN5A_CSQ);
