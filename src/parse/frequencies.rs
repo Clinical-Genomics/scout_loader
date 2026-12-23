@@ -204,6 +204,10 @@ pub fn parse_frequencies(record: &Record, transcripts: &[Document]) -> Document 
         }
     }
 
+    if frequencies.is_empty() {
+        update_frequency_from_transcript(&mut frequencies, transcripts);
+    }
+
     for (key, name) in [
         (GNOMAD_MT_HOM_AC, "gnomad_mt_homoplasmic_ac"),
         (GNOMAD_MT_HET_AC, "gnomad_mt_heteroplasmic_ac"),
@@ -219,10 +223,6 @@ pub fn parse_frequencies(record: &Record, transcripts: &[Document]) -> Document 
         {
             frequencies.insert(name, Bson::Int32(value));
         }
-    }
-
-    if frequencies.is_empty() {
-        update_frequency_from_transcript(&mut frequencies, transcripts);
     }
 
     frequencies
